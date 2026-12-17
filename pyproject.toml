@@ -1,0 +1,171 @@
+[tool.slimel.script]
+id = "lan_printer_fabric"
+name = "局域网对等打印代理"
+description = "LAN 对等打印代理：节点发现/路由同步/RAW 打印/RAW 中继/Slime 主动安装（含 UAC）、离线节点可绑定、Slime 入口固定 PDF 渲染"
+type = "tool"
+author = "PrintMesh"
+version = "1.12"
+requires_slimel = ">=0.1.33"
+
+[tool.slimel.script.permissions]
+filesystem = true
+network = true
+subprocess = true
+
+# ---------------------------------------------------------------------------
+# 随 Slime 主程序自启动（需要 Slimel >= 0.1.30；旧宿主会忽略本表，脚本仍可手动启动）
+# 主程序启动后延迟 2 秒，在动作线程池执行 on_action(ctx, "start")。
+# ---------------------------------------------------------------------------
+[tool.slimel.script.autostart]
+enabled = true
+action = "start"
+stop_action = "stop"
+delay = 2.0
+
+# ---------------------------------------------------------------------------
+# 配置项（实际生效值持久化在 script_configs/lan_printer_fabric.json）
+# ---------------------------------------------------------------------------
+[tool.slimel.script.settings.node_id]
+label = "节点ID"
+vtype = "str"
+default = ""
+desc = "全网唯一身份，首启自动生成 uuid4，勿手改"
+
+[tool.slimel.script.settings.node_name]
+label = "节点名称"
+vtype = "str"
+default = ""
+desc = "显示名，默认取主机名"
+
+[tool.slimel.script.settings.record_seq]
+label = "记录版本号"
+vtype = "int"
+default = 0
+desc = "本机记录单调版本，持久化，重启继续递增不回退"
+
+[tool.slimel.script.settings.port]
+label = "服务端口"
+vtype = "int"
+vmin = 1
+vmax = 65535
+default = 58723
+desc = "UDP 发现与 TCP HTTP 共用端口"
+
+[tool.slimel.script.settings.relay_base]
+label = "中继端口起点"
+vtype = "int"
+vmin = 1
+vmax = 65535
+default = 38400
+desc = "每台共享打印机的 RAW 中继端口从该起点分配"
+
+[tool.slimel.script.settings.announce_interval]
+label = "广播周期(秒)"
+vtype = "float"
+vmin = 1.0
+default = 5.0
+
+[tool.slimel.script.settings.node_timeout]
+label = "离线超时(秒)"
+vtype = "int"
+vmin = 5
+default = 30
+desc = "无直接证据超过该时长则从在线表剔除"
+
+[tool.slimel.script.settings.gossip_interval]
+label = "Gossip周期(秒)"
+vtype = "float"
+vmin = 2.0
+default = 15.0
+
+[tool.slimel.script.settings.max_http_concurrency]
+label = "HTTP并发上限"
+vtype = "int"
+vmin = 1
+default = 16
+
+[tool.slimel.script.settings.max_print_concurrency]
+label = "打印并发上限"
+vtype = "int"
+vmin = 1
+default = 4
+
+[tool.slimel.script.settings.dry_run]
+label = "演练模式"
+vtype = "bool"
+default = false
+desc = "true 时中继/作业只落盘不真正打印"
+
+[tool.slimel.script.settings.max_job_size]
+label = "作业大小上限(字节)"
+vtype = "int"
+vmin = 1024
+default = 16777216
+desc = "/job 与 RAW 中继单作业上限，默认 16MB"
+
+[tool.slimel.script.settings.relay_map]
+label = "中继端口映射"
+vtype = "str"
+default = ""
+desc = "JSON {打印机名:中继端口}，持久化保证端口稳定"
+
+[tool.slimel.script.settings.max_relay_conn]
+label = "单中继最大连接数"
+vtype = "int"
+vmin = 1
+default = 4
+
+[tool.slimel.script.settings.relay_idle_timeout]
+label = "中继空闲超时(秒)"
+vtype = "int"
+vmin = 5
+default = 60
+desc = "连接无数据超过该时长关闭，防长连接占用"
+
+[tool.slimel.script.settings.bind_iface]
+label = "绑定网卡源IP"
+vtype = "str"
+default = ""
+desc = "多网卡时指定源 IP；为空自动选主出口"
+
+[tool.slimel.script.settings.slime_ingress_port]
+label = "Slime入口端口"
+vtype = "int"
+vmin = 1
+vmax = 65535
+default = 38410
+desc = "Slime 代理打印机统一入口监听端口，环回 TCP/IP 端口指向此处"
+
+[tool.slimel.script.settings.slime_target]
+label = "Slime路由目标"
+vtype = "str"
+default = ""
+desc = "空/default=本地默认打印机；local:名称=指定本地打印机；node:节点ID/打印机=跨节点"
+
+[tool.slimel.script.settings.slime_queue_name]
+label = "Slime队列名"
+vtype = "str"
+default = "Slime"
+desc = "代理打印机自身队列名，用于回环护栏，勿与目标打印机同名"
+
+[tool.slimel.script.settings.slime_renderer_path]
+label = "PDF渲染器路径"
+vtype = "str"
+default = ""
+desc = "SumatraPDF.exe 路径；为空用包内 bin/SumatraPDF.exe，负责把 PDF 渲染到目标打印机"
+
+[tool.slimel.script.settings.slime_port_name]
+label = "Slime端口对象名"
+vtype = "str"
+default = "SlimePort"
+desc = "Slime 环回 TCP/IP 端口对象名，指向 127.0.0.1:slime_ingress_port"
+
+[project]
+name = "lan_printer_fabric"
+version = "1.12"
+description = "PrintMesh LAN peer-to-peer printing fabric"
+readme = "README.md"
+license = {text = "MIT"}
+authors = [{name = "PrintMesh contributors"}]
+requires-python = ">=3.13"
+dependencies = ["pywin32:win32print"]
